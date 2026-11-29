@@ -814,14 +814,35 @@ module OpenURI
       OpenURI.open_uri(self, *rest, &block)
     end
 
-    # OpenURI::OpenRead#read([ options ]) reads a content referenced by self and
-    # returns the content as string.
+    # OpenURI::OpenRead#read([length [, outbuf]] [, options]) reads the
+    # content referenced by self and returns it as a string.
     # The string is extended with OpenURI::Meta.
-    # The argument +options+ is same as OpenURI::OpenRead#open.
-    def read(options={})
+    #
+    # +length+ and +outbuf+ are the same as IO#read. A call that used to pass
+    # only +options+ still does: a Hash in the first argument is +options+,
+    # and so is a Hash in the second argument when no buffer is given.
+    # +options+ is the same as OpenURI::OpenRead#open.
+    def read(length = nil, outbuf = nil, **options)
+      if Hash === length && outbuf.nil? && options.empty?
+        options = length
+        length = nil
+      elsif Hash === outbuf && options.empty?
+        options = outbuf
+        outbuf = nil
+      end
+      unless length.nil? || Integer === length
+        raise TypeError, "no implicit conversion of #{length.class} into Integer"
+      end
+      if length && length < 0
+        raise ArgumentError, "negative length #{length} given"
+      end
+      if outbuf && !(String === outbuf)
+        raise TypeError, "no implicit conversion of #{outbuf.class} into String"
+      end
+
       self.open(options) {|f|
-        str = f.read
-        Meta.init str, f
+        str = outbuf ? f.read(length, outbuf) : f.read(length)
+        Meta.init(str, f) if str
         str
       }
     end

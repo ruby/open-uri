@@ -165,6 +165,34 @@ class TestOpenURI < Test::Unit::TestCase
     }
   end
 
+  def test_read_accepts_io_length_and_outbuf
+    with_http {|srv, url|
+      srv.mount_proc("/readlen", lambda { |req, res| res.body = "abcdefghij" })
+      srv.mount_proc("/readempty", lambda { |req, res| res.body = "" })
+      uri = URI("#{url}/readlen")
+
+      whole = uri.read(:open_timeout => 60)
+      assert_equal("abcdefghij", whole)
+      assert_equal("200", whole.status[0])
+      assert_equal("abcdefghij", uri.read(open_timeout: 60))
+
+      assert_equal("abcde", uri.read(5))
+      buf = +"old"
+      assert_same(buf, uri.read(4, buf))
+      assert_equal("abcd", buf)
+      assert_equal(uri.to_s, buf.base_uri.to_s)
+      assert_equal("200", buf.status[0])
+      assert_equal("abc", uri.read(3, open_timeout: 60))
+
+      empty = URI("#{url}/readempty")
+      stale = +"stale"
+      assert_nil(empty.read(4, stale))
+      assert_equal("", stale)
+      assert_raise(ArgumentError) { uri.read(-1) }
+      assert_raise(TypeError) { uri.read(1, 2) }
+    }
+  end
+
   def test_close_in_block_small
     with_http {|srv, url|
       srv.mount_proc("/close200", lambda { |req, res| res.body = "close200" } )
