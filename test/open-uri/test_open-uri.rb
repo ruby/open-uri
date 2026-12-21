@@ -103,13 +103,14 @@ class TestOpenURI < Test::Unit::TestCase
     with_http {|srv, url|
       url += '/'
       srv.mount_proc('/', lambda { |_, res| res.body = 'hi' })
+      assert_equal 'hi', URI(url).read(open_timeout: 60), 'should not timeout'
+      # Done last, since an interrupted connect can leave a connection that blocks the server.
       begin
         URI(url).read(open_timeout: 0.000001)
       rescue Net::OpenTimeout
         # not guaranteed to fire, since the kernel negotiates the
         # TCP connection even if the server thread is sleeping
       end
-      assert_equal 'hi', URI(url).read(open_timeout: 60), 'should not timeout'
     }
   end
 
