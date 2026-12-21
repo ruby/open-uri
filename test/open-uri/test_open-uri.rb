@@ -103,13 +103,14 @@ class TestOpenURI < Test::Unit::TestCase
     with_http {|srv, url|
       url += '/'
       srv.mount_proc('/', lambda { |_, res| res.body = 'hi' })
+      assert_equal 'hi', URI(url).read(open_timeout: 60), 'should not timeout'
+      # Done last, since an interrupted connect can leave a connection that blocks the server.
       begin
         URI(url).read(open_timeout: 0.000001)
       rescue Net::OpenTimeout
         # not guaranteed to fire, since the kernel negotiates the
         # TCP connection even if the server thread is sleeping
       end
-      assert_equal 'hi', URI(url).read(open_timeout: 60), 'should not timeout'
     }
   end
 
@@ -336,6 +337,16 @@ class TestOpenURI < Test::Unit::TestCase
       setup_redirect_auth(srv, url)
       exc = assert_raise(OpenURI::HTTPError) { URI.open("#{url}/r1/", :http_basic_authentication=>['user', 'pass']) {} }
       assert_equal("401", exc.io.status[0])
+    }
+  end
+
+  def test_redirect_keeps_options_hash_intact
+    with_http {|srv, url|
+      srv.mount_proc("/r1/", lambda {|req, res| res.status = 301; res["location"] = "#{url}/r2" } )
+      srv.mount_proc("/r2/", lambda {|req, res| res.body = "r2" } )
+      options = {request_specific_fields: {"Authorization" => "dummy_token"}}
+      URI.open("#{url}/r1/", options) {|f| f.read }
+      assert_equal({request_specific_fields: {"Authorization" => "dummy_token"}}, options)
     }
   end
 
