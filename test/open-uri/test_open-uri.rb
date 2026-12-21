@@ -339,6 +339,16 @@ class TestOpenURI < Test::Unit::TestCase
     }
   end
 
+  def test_redirect_keeps_options_hash_intact
+    with_http {|srv, url|
+      srv.mount_proc("/r1/", lambda {|req, res| res.status = 301; res["location"] = "#{url}/r2" } )
+      srv.mount_proc("/r2/", lambda {|req, res| res.body = "r2" } )
+      options = {request_specific_fields: {"Authorization" => "dummy_token"}}
+      URI.open("#{url}/r1/", options) {|f| f.read }
+      assert_equal({request_specific_fields: {"Authorization" => "dummy_token"}}, options)
+    }
+  end
+
   def test_redirect_without_request_specific_fields_hash
     authorization_header = nil
     redirected_authorization_header = nil
