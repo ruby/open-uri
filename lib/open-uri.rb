@@ -23,15 +23,32 @@ module URI
   #
   # We can accept URIs and strings that begin with <code>http://</code>, <code>https://</code> and
   # <code>ftp://</code>. In these cases, the opened file object is extended by OpenURI::Meta.
-  def self.open(name, *rest, **kw, &block)
-    if name.respond_to?(:open)
-      name.open(*rest, **kw, &block)
-    elsif name.respond_to?(:to_str) &&
-          %r{\A[A-Za-z][A-Za-z0-9+\-\.]*://} =~ name &&
-          (uri = URI.parse(name)).respond_to?(:open)
-      uri.open(*rest, **kw, &block)
-    else
-      super
+  if RUBY_VERSION >= "2.7"
+    def self.open(name, *rest, **kw, &block)
+      if name.respond_to?(:open)
+        name.open(*rest, **kw, &block)
+      elsif name.respond_to?(:to_str) &&
+            %r{\A[A-Za-z][A-Za-z0-9+\-\.]*://} =~ name &&
+            (uri = URI.parse(name)).respond_to?(:open)
+        uri.open(*rest, **kw, &block)
+      else
+        super
+      end
+    end
+  else
+    # Ruby 2.6 and earlier pass an empty <code>**kw</code> as an extra
+    # positional hash, and split a hash with mixed key types in two, so keep
+    # all arguments positional there.
+    def self.open(name, *rest, &block)
+      if name.respond_to?(:open)
+        name.open(*rest, &block)
+      elsif name.respond_to?(:to_str) &&
+            %r{\A[A-Za-z][A-Za-z0-9+\-\.]*://} =~ name &&
+            (uri = URI.parse(name)).respond_to?(:open)
+        uri.open(*rest, &block)
+      else
+        super
+      end
     end
   end
 end
