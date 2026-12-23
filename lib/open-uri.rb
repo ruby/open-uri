@@ -23,18 +23,17 @@ module URI
   #
   # We can accept URIs and strings that begin with <code>http://</code>, <code>https://</code> and
   # <code>ftp://</code>. In these cases, the opened file object is extended by OpenURI::Meta.
-  def self.open(name, *rest, &block)
+  def self.open(name, *rest, **kw, &block)
     if name.respond_to?(:open)
-      name.open(*rest, &block)
+      name.open(*rest, **kw, &block)
     elsif name.respond_to?(:to_str) &&
           %r{\A[A-Za-z][A-Za-z0-9+\-\.]*://} =~ name &&
           (uri = URI.parse(name)).respond_to?(:open)
-      uri.open(*rest, &block)
+      uri.open(*rest, **kw, &block)
     else
       super
     end
   end
-  singleton_class.send(:ruby2_keywords, :open) if respond_to?(:ruby2_keywords, true)
 end
 
 # OpenURI is an easy-to-use wrapper for Net::HTTP, Net::HTTPS and Net::FTP.
