@@ -250,9 +250,9 @@ module OpenURI
         unless OpenURI.redirectable?(uri, redirect)
           raise "redirection forbidden: #{uri} -> #{redirect}"
         end
+        options = options.dup
         if options.include? :http_basic_authentication
           # send authentication only for the URI directly specified.
-          options = options.dup
           options.delete :http_basic_authentication
         end
         if options.include?(:request_specific_fields) && options[:request_specific_fields].is_a?(Hash)
